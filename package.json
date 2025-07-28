@@ -1,10 +1,50 @@
 {
+  "name": "videodownloader",
+  "version": "1.0.0",
+  "description": "多平台桌面视频下载器",
+  "author": "George Wang",
   "scripts": {
     "client": "cd client && npm start",
     "server": "cd server && npm run dev",
     "dev": "concurrently \"npm run server\" \"npm run client\""
   },
   "devDependencies": {
-    "concurrently": "^9.2.0"
+    "concurrently": "^9.2.0",
+    "electron": "^37.2.3",
+    "electron-builder": "^26.0.12"
+  },
+  "main": "electron.js",
+  "build": {
+    "appId": "com.yourcompany.videodownloader",
+    "productName": "视频下载器",
+    "files": [
+      "electron.js",
+      "server/**/*",
+      "client/build/**/*"
+    ],
+    "asarUnpack": [
+      "server/videodl-server.exe",
+      "server/yt-dlp.exe",
+      "server/ffmpeg.exe"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "视频下载器",
+      "include": "installer.nsh"
+    }
   }
 }

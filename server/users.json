@@ -1,0 +1,35 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "1",
+      "email": "1@1.com",
+      "password": "$2b$10$VCf.t3YC2Xx5.AgnpDFr4uI7TJ65vNaCv9fPe7QrZ2WIK9lFnQOZG",
+      "role": "user",
+      "createdAt": "2025-07-26T08:03:40.122Z",
+      "downloadCount": 10,
+      "maxDownloads": 10
+    },
+    {
+      "id": 2,
+      "username": "2",
+      "email": "2@2.com",
+      "password": "$2b$10$1h4TgzUsVAWwNkaxy/f2NOLKF085y2mdjdJYrJtHbGVtQapCZy6Ly",
+      "role": "user",
+      "createdAt": "2025-07-26T08:05:16.405Z",
+      "downloadCount": 0,
+      "maxDownloads": 10
+    },
+    {
+      "id": 3,
+      "username": "ggg",
+      "email": "1@2.com",
+      "password": "$2b$10$MytP.1bTie8SzQYZKVDWve7np8ytjvdJPDpSCkSTlVRTzSsYJOOlW",
+      "role": "user",
+      "createdAt": "2025-07-26T09:41:20.435Z",
+      "downloadCount": 0,
+      "maxDownloads": 10
+    }
+  ],
+  "nextId": 4
+}

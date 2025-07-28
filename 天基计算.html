@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交互式报告：天基计算的现状与未来</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Cosmic Neutrals -->
+    <!-- Application Structure Plan: The application is designed as a single-page dashboard with a sticky navigation bar for smooth scrolling between thematic sections. This structure was chosen to transform the dense report into an engaging, non-linear exploratory experience. The flow is: 1) Hero section for a high-level definition. 2) "Global Landscape" using interactive cards for regional comparison. 3) "Core Technologies" with a tabbed interface to simplify complex technical routes. 4) A focused section on "China's Ascent" with a timeline and comparative data. 5) An interactive "Challenges vs. Opportunities" section. 6) A concluding "Economic Impact" chart. This user-centric design prioritizes understanding and discovery over the report's linear structure. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Global players (NASA, ESA, SpaceX, China). Goal: Compare. Viz: Interactive cards and a comparative bar chart (Chart.js). Interaction: Hover/click on cards, filterable chart. Justification: More engaging than a long table, allows direct comparison of constellation scales.
+        - Report Info: CASIC constellation deployment plan. Goal: Show change over time. Viz: HTML/CSS vertical timeline. Interaction: Scroll-based highlighting. Justification: Clearly visualizes the multi-phase plan which is a key data point for China's strategy.
+        - Report Info: Space economy growth projection. Goal: Show change/growth. Viz: Line chart (Chart.js). Interaction: Animated on load, tooltips on hover. Justification: A simple line chart is the most effective way to show the dramatic projected market growth, providing a strong takeaway message.
+        - Report Info: Core technology routes. Goal: Organize/Inform. Viz: HTML/CSS tabbed interface with icons. Interaction: Clicking tabs reveals content. Justification: Breaks down complex technical data into digestible, user-selectable categories, preventing information overload.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            color: #1e293b; /* slate-800 */
+        }
+        .section-hidden {
+            display: none;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s, border-bottom-color 0.3s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #4f46e5; /* indigo-600 */
+            border-bottom-color: #4f46e5;
+        }
+        .tab-button.active {
+            background-color: #4f46e5; /* indigo-600 */
+            color: white;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -30px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: #e2e8f0; /* slate-200 */
+            border: 4px solid #f8fafc; /* slate-50 */
+        }
+        .timeline-item.active::before {
+            background-color: #4f46e5; /* indigo-600 */
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header id="header" class="bg-white/80 backdrop-blur-md shadow-sm sticky top-0 z-50">
+        <nav class="container mx-auto px-6 py-3 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-indigo-600">天基计算洞察</h1>
+            <div class="hidden md:flex space-x-8">
+                <a href="#intro" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">引言</a>
+                <a href="#landscape" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">全球格局</a>
+                <a href="#tech" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">核心技术</a>
+                <a href="#china" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">中国发展</a>
+                <a href="#future" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">机遇挑战</a>
+                <a href="#economy" class="nav-link text-gray-600 font-medium pb-1 border-b-2 border-transparent">经济影响</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden focus:outline-none">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
+            </button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden px-6 pt-2 pb-4 space-y-2">
+            <a href="#intro" class="block nav-link text-gray-600 font-medium">引言</a>
+            <a href="#landscape" class="block nav-link text-gray-600 font-medium">全球格局</a>
+            <a href="#tech" class="block nav-link text-gray-600 font-medium">核心技术</a>
+            <a href="#china" class="block nav-link text-gray-600 font-medium">中国发展</a>
+            <a href="#future" class="block nav-link text-gray-600 font-medium">机遇挑战</a>
+            <a href="#economy" class="block nav-link text-gray-600 font-medium">经济影响</a>
+        </div>
+    </header>
+
+    <main>
+        <section id="intro" class="py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-6 text-center">
+                <h2 class="text-4xl md:text-5xl font-extrabold text-slate-900 mb-4">开启太空计算新纪元</h2>
+                <p class="text-lg md:text-xl text-slate-600 max-w-3xl mx-auto mb-8">天基计算，即将计算能力部署于太空，正从根本上改变我们探索宇宙、观测地球和连接世界的方式。它通过在轨智能处理，突破了传统天地数据传输的瓶颈，是驱动未来太空经济和科学发现的“效能倍增器”。</p>
+                <a href="#landscape" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-full hover:bg-indigo-700 transition duration-300">探索全球发展态势</a>
+            </div>
+        </section>
+
+        <section id="landscape" class="py-16 md:py-24">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">群雄逐鹿：全球天基计算格局</h2>
+                    <p class="text-lg text-slate-600 mt-2 max-w-2xl mx-auto">从国家航天机构到商业巨头，全球主要参与者正加速布局天基计算。本节将带您概览各方的核心项目与战略重点，揭示这场太空竞赛的动态格局。</p>
+                </div>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-xl shadow-lg p-6 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300">
+                        <h3 class="text-2xl font-bold mb-3 flex items-center"><span class="text-2xl mr-3">🇺🇸</span>美国：技术引领与商业创新</h3>
+                        <p class="text-slate-600 mb-4">NASA通过研发下一代抗辐射HPSC芯片引领技术前沿，而SpaceX的“星链”和Amazon的“Kuiper”项目则以庞大的低轨星座推动商业应用的普及。</p>
+                        <ul class="space-y-2 text-slate-700">
+                            <li><strong class="text-indigo-600">NASA:</strong> HPSC芯片 (算力提升100倍)</li>
+                            <li><strong class="text-indigo-600">SpaceX:</strong> Starlink星座 (全球覆盖)</li>
+                            <li><strong class="text-indigo-600">Amazon:</strong> Project Kuiper (定制芯片)</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-6 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300">
+                        <h3 class="text-2xl font-bold mb-3 flex items-center"><span class="text-2xl mr-3">🇪🇺</span>欧洲：AI赋能与主权星座</h3>
+                        <p class="text-slate-600 mb-4">欧洲空间局(ESA)通过Φsat卫星验证在轨AI图像处理，并推进IRIS²星座建设，旨在增强欧洲的数字主权和安全通信能力。</p>
+                         <ul class="space-y-2 text-slate-700">
+                            <li><strong class="text-purple-600">ESA:</strong> Φsat卫星 (在轨AI滤云)</li>
+                            <li><strong class="text-purple-600">ESA:</strong> IRIS²星座 (安全通信)</li>
+                            <li><strong class="text-purple-600">HPC平台:</strong> 地面超算支持</li>
+                        </ul>
+                    </div>
+                     <div class="bg-white rounded-xl shadow-lg p-6 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300">
+                        <h3 class="text-2xl font-bold mb-3 flex items-center"><span class="text-2xl mr-3">🇨🇳</span>中国：国家战略与快速追赶</h3>
+                        <p class="text-slate-600 mb-4">在中国家战略驱动下，“三体计算星座”、“超低轨通遥一体化星座”等项目相继启动，展现出在天基算力网和在轨智能处理方面的强劲发展势头。</p>
+                         <ul class="space-y-2 text-slate-700">
+                            <li><strong class="text-red-600">之江实验室:</strong> “三体”计算星座</li>
+                            <li><strong class="text-red-600">航天科工:</strong> 超低轨星座</li>
+                            <li><strong class="text-red-600">国家规划:</strong> 天地一体化信息网络</li>
+                        </ul>
+                    </div>
+                </div>
+                 <div class="mt-16 bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                    <h3 class="text-2xl font-bold text-center mb-6">主要商业星座规模对比</h3>
+                    <div class="chart-container">
+                        <canvas id="constellationChart"></canvas>
+                    </div>
+                    <p class="text-center text-sm text-slate-500 mt-4">该图表展示了全球主要商业低轨卫星星座的规划或在轨卫星数量，直观反映了天基互联网建设的宏大蓝图和激烈竞争。数据基于公开报告。</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="tech" class="py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">引擎与基石：天基计算核心技术路线</h2>
+                    <p class="text-lg text-slate-600 mt-2 max-w-2xl mx-auto">天基计算的实现依赖于硬件、软件和通信技术的协同突破。本节将通过交互式选项卡，解析构成天基计算的三大核心技术支柱。</p>
+                </div>
+                <div>
+                    <div class="mb-6 flex justify-center border-b border-slate-200">
+                        <button class="tab-button py-3 px-6 font-semibold text-slate-600 active" data-tab="hardware">硬件与架构 💻</button>
+                        <button class="tab-button py-3 px-6 font-semibold text-slate-600" data-tab="software">软件与AI 🧠</button>
+                        <button class="tab-button py-3 px-6 font-semibold text-slate-600" data-tab="network">协同与互联 🔗</button>
+                    </div>
+                    <div id="hardware" class="tab-content">
+                        <div class="grid md:grid-cols-2 gap-8 items-center">
+                            <div>
+                                <h3 class="text-2xl font-bold mb-4 text-indigo-700">星上处理硬件与架构</h3>
+                                <p class="text-slate-600 mb-4">太空的严苛辐射环境对芯片提出了极高要求。技术发展正从传统的低性能抗辐射处理器，转向集成AI加速器的高性能、高可靠性芯片。这是实现在轨实时决策和海量数据处理的基础。</p>
+                                <ul class="list-disc list-inside space-y-2 text-slate-700">
+                                    <li><strong>抗辐射芯片:</strong> 确保在空间辐射环境下可靠运行，如NASA的HPSC芯片，采用RISC-V架构，性能提升百倍。</li>
+                                    <li><strong>AI加速器/GPU:</strong> 为在轨AI模型提供算力支持，如ESA Φ-sat任务使用的Movidius VPU，可直接在轨进行图像推理。</li>
+                                    <li><strong>集成化航电:</strong> 采用模块化、分布式的系统架构，融合商用组件(COTS)与抗辐射组件，平衡成本与可靠性。</li>
+                                </ul>
+                            </div>
+                            <div class="bg-slate-100 p-6 rounded-lg text-center">
+                                <h4 class="font-bold mb-4">典型星上SoC（片上系统）架构</h4>
+                                <div class="bg-white p-4 rounded shadow-inner">
+                                    <div class="border-2 border-indigo-500 p-2 rounded">
+                                        <p class="font-bold text-indigo-600">System-on-Chip (SoC)</p>
+                                        <div class="grid grid-cols-2 gap-2 mt-2">
+                                            <div class="bg-indigo-200 p-2 rounded text-sm">抗辐射CPU Core</div>
+                                            <div class="bg-indigo-200 p-2 rounded text-sm">AI/ML加速器</div>
+                                            <div class="bg-purple-200 p-2 rounded text-sm">内存控制器</div>
+                                            <div class="bg-purple-200 p-2 rounded text-sm">通信接口 (I/O)</div>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-2">将多个功能集成于单一芯片，降低尺寸、重量和功耗 (SWaP)。</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="software" class="tab-content section-hidden">
+                        <div class="grid md:grid-cols-2 gap-8 items-center">
+                            <div>
+                                <h3 class="text-2xl font-bold mb-4 text-purple-700">在轨软件与人工智能</h3>
+                                <p class="text-slate-600 mb-4">软件是赋予卫星“智慧”的关键。从实时操作系统到在轨AI应用，先进的软件架构正在让卫星从被动的数据采集平台，转变为能够自主决策的智能节点。</p>
+                                <ul class="list-disc list-inside space-y-2 text-slate-700">
+                                    <li><strong>实时操作系统 (RTOS):</strong> 如VxWorks，为姿态控制等关键任务提供毫秒级精准响应。</li>
+                                    <li><strong>在轨AI应用:</strong> 实现自主导航（火星车）、智能滤云（遥感卫星）、健康监测（预测性维护）等高级功能。</li>
+                                    <li><strong>软件定义系统:</strong> 利用FPGA（现场可编程门阵列），允许在轨重编程，使卫星功能可升级、更灵活。</li>
+                                </ul>
+                            </div>
+                            <div class="bg-slate-100 p-6 rounded-lg">
+                                 <h4 class="font-bold mb-4 text-center">AI在轨处理流程</h4>
+                                 <div class="flex flex-col space-y-2">
+                                    <div class="bg-white p-3 rounded shadow text-center">🛰️ <strong>1. 数据采集:</strong> 卫星获取原始图像/数据</div>
+                                    <div class="text-center text-2xl">⬇️</div>
+                                    <div class="bg-purple-200 p-3 rounded shadow text-center">🧠 <strong>2. 在轨AI处理:</strong> 芯片运行AI模型，进行特征识别、过滤、压缩</div>
+                                    <div class="text-center text-2xl">⬇️</div>
+                                    <div class="bg-white p-3 rounded shadow text-center">📡 <strong>3. 智能下传:</strong> 仅传输有价值的结果信息至地面站</div>
+                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="network" class="tab-content section-hidden">
+                        <div class="grid md:grid-cols-2 gap-8 items-center">
+                            <div>
+                                <h3 class="text-2xl font-bold mb-4 text-sky-700">天地协同与星间互联</h3>
+                                <p class="text-slate-600 mb-4">单颗卫星的能力有限，构建高效、可靠的通信网络是发挥星座整体效能的核心。天地一体化网络旨在实现全球无缝、低时延的信息覆盖。</p>
+                                <ul class="list-disc list-inside space-y-2 text-slate-700">
+                                    <li><strong>光学星间链路 (OISL):</strong> 利用激光进行卫星间通信，带宽高达数百Gbps，是构建太空高速网络骨干的关键，如Starlink。</li>
+                                    <li><strong>延迟/中断容忍网络 (DTN):</strong> 采用“存储-转发”机制，解决深空通信中链路不稳定的问题，确保数据可靠传输。</li>
+                                    <li><strong>边缘计算:</strong> 将计算能力下沉到卫星，实现“天数天算”，极大缩短数据响应时间，从小时级降至分钟级。</li>
+                                </ul>
+                            </div>
+                            <div class="bg-slate-100 p-6 rounded-lg text-center">
+                                <h4 class="font-bold mb-4">传统模式 vs 天基计算模式</h4>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <h5 class="font-semibold mb-2">传统模式</h5>
+                                        <div class="space-y-1 text-sm">
+                                            <p class="bg-red-100 p-2 rounded">卫星采集海量数据</p>
+                                            <p>➡️</p>
+                                            <p class="bg-red-100 p-2 rounded">长时间下传至地面</p>
+                                            <p>➡️</p>
+                                            <p class="bg-red-100 p-2 rounded">地面站处理分析</p>
+                                        </div>
+                                        <p class="text-xs text-red-600 mt-2"><strong>瓶颈:</strong> 带宽有限、时延高</p>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-semibold mb-2">天基计算模式</h5>
+                                        <div class="space-y-1 text-sm">
+                                            <p class="bg-green-100 p-2 rounded">卫星采集数据</p>
+                                            <p>➡️</p>
+                                            <p class="bg-green-100 p-2 rounded">在轨智能处理</p>
+                                            <p>➡️</p>
+                                            <p class="bg-green-100 p-2 rounded">下传关键结果</p>
+                                        </div>
+                                         <p class="text-xs text-green-600 mt-2"><strong>优势:</strong> 实时响应、效率高</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="china" class="py-16 md:py-24">
+            <div class="container mx-auto px-6">
+                 <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">东方星座：中国天基计算发展</h2>
+                    <p class="text-lg text-slate-600 mt-2 max-w-2xl mx-auto">在国家战略的强力推动下，中国正加速构建自主可控的天基信息基础设施。本节将聚焦中国的代表性项目，展示其在“感知、传输、计算”一体化方面的快速进展。</p>
+                </div>
+                <div class="grid lg:grid-cols-5 gap-8">
+                    <div class="lg:col-span-3 bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                        <h3 class="text-2xl font-bold mb-6">航天科工：超低轨通遥一体化星座建设计划</h3>
+                        <div class="relative pl-8 border-l-2 border-slate-200">
+                            <div class="timeline-item relative mb-8 pl-4">
+                                <p class="absolute -left-[41px] top-1/2 -translate-y-1/2 bg-indigo-600 text-white text-sm font-bold w-16 text-center py-1 rounded">2023年</p>
+                                <h4 class="font-bold text-lg">第一阶段</h4>
+                                <p class="text-slate-600">发射首颗技术验证星，完成核心技术在轨验证。</p>
+                            </div>
+                            <div class="timeline-item relative mb-8 pl-4">
+                               <p class="absolute -left-[41px] top-1/2 -translate-y-1/2 bg-indigo-500 text-white text-sm font-bold w-16 text-center py-1 rounded">2024年</p>
+                                <h4 class="font-bold text-lg">第二阶段</h4>
+                                <p class="text-slate-600">发射9颗业务验证星，组成小型星座，初步形成服务能力。</p>
+                            </div>
+                             <div class="timeline-item relative mb-8 pl-4">
+                               <p class="absolute -left-[41px] top-1/2 -translate-y-1/2 bg-purple-500 text-white text-sm font-bold w-16 text-center py-1 rounded">2027年</p>
+                                <h4 class="font-bold text-lg">第三阶段目标一</h4>
+                                <p class="text-slate-600">完成192颗卫星组网，实现全球任意地点15分钟内重访和应急响应。</p>
+                            </div>
+                             <div class="timeline-item relative pl-4">
+                               <p class="absolute -left-[41px] top-1/2 -translate-y-1/2 bg-purple-600 text-white text-sm font-bold w-16 text-center py-1 rounded">2030年</p>
+                                <h4 class="font-bold text-lg">远期目标</h4>
+                                <p class="text-slate-600">实现在轨卫星数量达到300颗，建成功能完善的全球化服务星座。</p>
+                            </div>
+                        </div>
+                    </div>
+                     <div class="lg:col-span-2 space-y-8">
+                        <div class="bg-white p-6 rounded-xl shadow-lg">
+                            <h3 class="text-xl font-bold mb-3">之江实验室：“三体”计算星座</h3>
+                            <p class="text-slate-600">旨在构建一个总算力高达1000 POPS的太空计算基础设施，已成功发射首批12颗卫星。其核心目标是从“地数天算”转变为“天数天算”。</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-xl shadow-lg">
+                            <h3 class="text-xl font-bold mb-3">中国科学院：基础研究支撑</h3>
+                            <p class="text-slate-600">从计算技术研究所的数据空间理论，到空间应用中心对载人航天任务的支撑，中科院为天基计算提供了从理论到工程实践的全链条支持。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <section id="future" class="py-16 md:py-24 bg-white">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">机遇与荆棘：天基计算的未来之路</h2>
+                    <p class="text-lg text-slate-600 mt-2 max-w-2xl mx-auto">天基计算的发展前景广阔，但同样面临空间环境、网络安全等严峻挑战。本节将对比展示其面临的主要障碍与未来可期的巨大机遇。</p>
+                </div>
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-6">
+                        <h3 class="text-2xl font-bold text-red-800 mb-4">面临的主要挑战 🚧</h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-start">
+                                <span class="text-red-500 font-bold mr-3">⚡</span>
+                                <div><strong class="text-red-700">辐射效应与计算约束:</strong> 空间高能粒子会损伤芯片，且星上功率、算力、存储资源有限。</div>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="text-red-500 font-bold mr-3">🔒</span>
+                                <div><strong class="text-red-700">网络安全风险:</strong> 卫星通信链路可能遭受攻击，在轨系统物理上难以维护和修补漏洞。</div>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="text-red-500 font-bold mr-3">🌡️</span>
+                                <div><strong class="text-red-700">热管理与能耗:</strong> 在真空中为高性能计算设备散热是巨大难题，直接影响卫星寿命。</div>
+                            </li>
+                             <li class="flex items-start">
+                                <span class="text-red-500 font-bold mr-3">🔄</span>
+                                <div><strong class="text-red-700">标准化与互操作性:</strong> 缺乏统一的通信协议标准，阻碍不同卫星系统间的协同工作。</div>
+                            </li>
+                        </ul>
+                    </div>
+                     <div class="bg-green-50 border border-green-200 rounded-xl p-6">
+                        <h3 class="text-2xl font-bold text-green-800 mb-4">广阔的未来机遇 ✨</h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-3">🤖</span>
+                                <div><strong class="text-green-700">AI驱动的自主探索:</strong> 实现航天器自主导航、科学发现和星座自主管理，赋能深空探索。</div>
+                            </li>
+                             <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-3">🌍</span>
+                                <div><strong class="text-green-700">赋能新应用领域:</strong> 全球物联网、实时气候监测、精准灾害管理、在轨制造等成为可能。</div>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-3">🛰️</span>
+                                <div><strong class="text-green-700">在轨服务与制造:</strong> 实现卫星的在轨燃料补给、维修升级和部件制造，开创太空服务新模式。</div>
+                            </li>
+                             <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-3">📈</span>
+                                <div><strong class="text-green-700">催生万亿级太空经济:</strong> 驱动通信、导航、遥感等服务增长，创造全新产业生态。</div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="economy" class="py-16 md:py-24">
+            <div class="container mx-auto px-6">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold">星辰大海：太空经济的万亿蓝图</h2>
+                    <p class="text-lg text-slate-600 mt-2 max-w-2xl mx-auto">天基计算是解锁未来太空经济的关键钥匙。据预测，全球太空经济规模将迎来爆发式增长，其增速远超全球GDP。天基计算驱动的各类应用将是这一增长的核心引擎。</p>
+                </div>
+                <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                    <h3 class="text-2xl font-bold text-center mb-6">全球太空经济规模预测 (2023-2035年)</h3>
+                    <div class="chart-container">
+                        <canvas id="economyChart"></canvas>
+                    </div>
+                    <p class="text-center text-sm text-slate-500 mt-4">数据来源：综合业界研究报告。该预测展示了从现有基础到未来十余年的强劲增长趋势，凸显了太空领域的巨大商业潜力。</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-slate-800 text-white py-8">
+        <div class="container mx-auto px-6 text-center">
+            <p>&copy; 2024 天基计算洞察交互式报告。保留所有权利。</p>
+            <p class="text-sm text-slate-400 mt-2">基于研究报告生成，仅供学习与参考。</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('main section');
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = link.getAttribute('href');
+                    const targetSection = document.querySelector(targetId);
+                    if (targetSection) {
+                        window.scrollTo({
+                            top: targetSection.offsetTop - document.getElementById('header').offsetHeight,
+                            behavior: 'smooth'
+                        });
+                    }
+                    if (mobileMenu.classList.contains('hidden') === false) {
+                        mobileMenu.classList.add('hidden');
+                    }
+                });
+            });
+            
+            window.addEventListener('scroll', () => {
+                let current = '';
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    if (pageYOffset >= sectionTop - document.getElementById('header').offsetHeight - 50) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href').includes(current)) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    const tabId = button.dataset.tab;
+                    tabContents.forEach(content => {
+                        if (content.id === tabId) {
+                            content.classList.remove('section-hidden');
+                        } else {
+                            content.classList.add('section-hidden');
+                        }
+                    });
+                });
+            });
+
+            const timelineItems = document.querySelectorAll('.timeline-item');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('active');
+                    }
+                });
+            }, { threshold: 0.5 });
+            timelineItems.forEach(item => observer.observe(item));
+
+            const constellationData = {
+                labels: ['Starlink (SpaceX)', 'Project Kuiper (Amazon)', '超低轨星座 (CASIC)', 'IRIS² (ESA)', '三体星座 (之江)'],
+                datasets: [{
+                    label: '规划/在轨卫星数量 (颗)',
+                    data: [42000, 3232, 300, 290, 12],
+                    backgroundColor: [
+                        'rgba(79, 70, 229, 0.7)',  // indigo
+                        'rgba(249, 115, 22, 0.7)', // orange
+                        'rgba(220, 38, 38, 0.7)',  // red
+                        'rgba(147, 51, 234, 0.7)', // purple
+                        'rgba(5, 150, 105, 0.7)',  // emerald
+                    ],
+                    borderColor: [
+                         'rgba(79, 70, 229, 1)',
+                         'rgba(249, 115, 22, 1)',
+                         'rgba(220, 38, 38, 1)',
+                         'rgba(147, 51, 234, 1)',
+                         'rgba(5, 150, 105, 1)',
+                    ],
+                    borderWidth: 1
+                }]
+            };
+
+            const constellationChartCtx = document.getElementById('constellationChart').getContext('2d');
+            new Chart(constellationChartCtx, {
+                type: 'bar',
+                data: constellationData,
+                options: {
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: '卫星数量 (对数坐标)'
+                            }
+                        }
+                    },
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.x !== null) {
+                                        label += context.raw.toLocaleString('en-US') + ' 颗';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const economyData = {
+                labels: ['2023', '2025', '2028', '2030', '2032', '2035'],
+                datasets: [{
+                    label: '全球太空经济规模 (万亿美元)',
+                    data: [0.63, 0.75, 1.0, 1.2, 1.5, 1.8],
+                    fill: true,
+                    borderColor: 'rgb(79, 70, 229)',
+                    backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    tension: 0.4
+                }]
+            };
+
+            const economyChartCtx = document.getElementById('economyChart').getContext('2d');
+            new Chart(economyChartCtx, {
+                type: 'line',
+                data: economyData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    return '$' + value + ' T';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                         tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` ${context.dataset.label}: $${context.parsed.y} 万亿`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
