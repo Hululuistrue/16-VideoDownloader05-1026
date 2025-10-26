@@ -23,6 +23,9 @@ server/downloads.json
 server/guest-downloads.json
 downloads/
 
+# Binary dependencies
+server/ffmpeg.exe
+
 # System files
 .DS_Store
 Thumbs.db
