@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(yt-dlp.exe:*)",
+      "Bash(curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe -o server/yt-dlp.exe.new)",
+      "Bash(move:*)",
+      "Bash(mv:*)",
+      "Bash(cat:*)",
+      "Bash(node:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

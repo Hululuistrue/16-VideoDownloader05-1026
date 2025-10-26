@@ -239,6 +239,19 @@
       },
       "path": "C:\\downloads\\Futuristic China E01 ｜ Inside China’s Bold AI Takeover： The Future Is Now(2).webm",
       "downloadedAt": "2025-07-27T17:32:12.290Z"
+    },
+    {
+      "id": 1754123786149,
+      "userId": 1,
+      "filename": "merged_1754123253143.mp4",
+      "url": "https://www.youtube.com/watch?v=AfksVC2BWEs",
+      "format": {
+        "format_id": "137+140",
+        "resolution": "merged",
+        "ext": "mp4"
+      },
+      "path": "C:\\Program Files\\nodejs\\downloads\\merged_1754123253143.mp4",
+      "downloadedAt": "2025-08-02T08:36:26.149Z"
     }
   ]
 }

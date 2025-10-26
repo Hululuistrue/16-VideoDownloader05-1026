@@ -3,9 +3,10 @@ import { useAuth } from '../auth';
 
 const platforms = [
   { value: 'youtube', label: 'YouTube' },
-  { value: 'bilibili', label: 'BiliBili' },
-  { value: 'tiktok', label: 'TikTok' },
-  { value: 'x', label: 'X（Twitter）' },
+  // MVP阶段仅支持YouTube
+  // { value: 'bilibili', label: 'BiliBili' },
+  // { value: 'tiktok', label: 'TikTok' },
+  // { value: 'x', label: 'X（Twitter）' },
 ];
 
 type Format = {
@@ -42,6 +43,9 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
   const [currentPath, setCurrentPath] = useState('');
   const [directories, setDirectories] = useState<{name: string, path: string}[]>([]);
   const [showPermissionTips, setShowPermissionTips] = useState<{[key: string]: boolean}>({});
+  const [selectedVideoFormat, setSelectedVideoFormat] = useState<Format | null>(null);
+  const [selectedAudioFormat, setSelectedAudioFormat] = useState<Format | null>(null);
+  const [merging, setMerging] = useState(false);
 
   useEffect(() => {
     async function fetchDownloadPath() {
@@ -170,18 +174,19 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
       const res = await fetch('http://localhost:5000/api/download', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ 
-          url, 
+        body: JSON.stringify({
+          url,
           format_id: format.format_id,
           format: format, // 发送完整的format对象用于权限检查
           download_path: downloadPath
         })
       });
-      
-      if (!res.ok) throw new Error('下载请求失败');
-      
+
       const data = await res.json();
-      if (data.error) throw new Error(data.error);
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || '下载请求失败');
+      }
       
       setDownloadingId(data.id); // 后端返回后再用真实id
       setProgress(0);
@@ -204,10 +209,12 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
           console.log('下载完成，设置进度为100%');
           setProgress(100);
           setDownloadingId(null);
+          setMessage('下载完成！');
           // 不要立即设置 setProgress(null)，让用户看到100%完成状态
           setTimeout(() => {
             console.log('2秒后清除进度条');
             setProgress(null);
+            setMessage('');
           }, 2000); // 2秒后清除进度条
           setLastDownloadedFile(data.file || data.filename);
           onDownloadFile(data.file || data.filename);
@@ -221,37 +228,42 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
         } else if (data.status === 'downloading') {
           console.log('下载中，进度:', data.percent);
           setProgress(data.percent || 0);
+          // 显示详细状态信息
+          if (data.message) {
+            setMessage(data.message);
+          }
         } else {
           // 如果状态是 unknown 或其他，保持当前进度
           if (data.percent !== undefined) {
             console.log('未知状态，设置进度:', data.percent);
             setProgress(data.percent);
           }
+          if (data.message) {
+            setMessage(data.message);
+          }
         }
       } catch (error) {
-        console.error('进度查询失败:', error);
-        setMessage('进度查询失败');
-        setDownloadingId(null);
-        setProgress(null);
+        console.error('轮询进度失败:', error);
+        setMessage(`进度查询失败: ${error instanceof Error ? error.message : '未知错误'}`);
         clearInterval(interval);
       }
-    }, 1000);
+    }, 1000); // 每秒查询一次进度
   };
 
   const handlePermissionClick = (format: Format) => {
     const resolution = parseRes(format.resolution);
     let tip = '';
-    
+
     if (!user) {
-      if (resolution > 720) {
-        tip = '请成为注册用户，游客只能下载小于720p的视频';
+      if (resolution > 480) {
+        tip = '请成为注册用户，游客只能下载≤480p的视频';
       }
     } else if (user.role === 'user') {
       if (resolution > 1080) {
         tip = '仅VIP可下载超清分辨率';
       }
     }
-    
+
     if (tip) {
       setShowPermissionTips(prev => ({ ...prev, [format.format_id]: true }));
       setTimeout(() => {
@@ -262,31 +274,31 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
 
   const canDownload = (format: Format) => {
     const resolution = parseRes(format.resolution);
-    
+
     if (!user) {
-      return resolution <= 720;
+      return resolution <= 480;
     }
-    
+
     if (user.role === 'user') {
       return resolution <= 1080;
     }
-    
+
     return true; // VIP and admin can download all
   };
 
   const getDownloadTip = (format: Format) => {
     const resolution = parseRes(format.resolution);
-    
+
     if (!user) {
-      if (resolution > 720) {
-        return '请成为注册用户，游客只能下载小于720p的视频';
+      if (resolution > 480) {
+        return '请成为注册用户，游客只能下载≤480p的视频';
       }
     } else if (user.role === 'user') {
       if (resolution > 1080) {
         return '仅VIP可下载超清分辨率';
       }
     }
-    
+
     return '';
   };
 
@@ -294,35 +306,67 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
   const audioFormats = formats.filter(f => f.vcodec === 'none' && f.acodec !== 'none');
   const mergedFormats = formats.filter(f => f.vcodec !== 'none' && f.acodec !== 'none');
 
+  // 合并下载功能
+  const handleMergeDownload = async () => {
+    if (!selectedVideoFormat || !selectedAudioFormat) {
+      setMessage('请选择视频流和音频流');
+      return;
+    }
+
+    setMerging(true);
+    setMessage('');
+    setProgress(0);
+
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await fetch('http://localhost:5000/api/download-merged', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          url,
+          videoFormatId: selectedVideoFormat.format_id,
+          audioFormatId: selectedAudioFormat.format_id,
+          download_path: downloadPath
+        })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error || '合并下载请求失败');
+      }
+      
+      setProgress(0);
+      pollProgress(data.id);
+    } catch (error) {
+      setMessage(`合并下载失败: ${error instanceof Error ? error.message : '未知错误'}`);
+      setMerging(false);
+    }
+  };
+
   return (
     <section id="download" className="py-12 md:py-20 bg-slate-50">
       <div className="container mx-auto px-2 sm:px-4 flex flex-col items-center">
         <div className={`bg-white rounded-2xl shadow-2xl p-6 sm:p-10 w-full max-w-2xl mb-10 transition-all duration-700 ${cardVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'} animate-fade-in`}> 
-          <h2 className="text-3xl font-extrabold text-indigo-700 mb-8 text-center tracking-tight">多平台视频下载</h2>
+          <h2 className="text-3xl font-extrabold text-indigo-700 mb-8 text-center tracking-tight">YouTube 视频下载</h2>
+          {/* MVP提示 */}
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-sm text-center">
+            💡 MVP阶段仅支持YouTube平台，更多平台即将上线
+          </div>
           {/* 输入区 */}
-          <div className="mb-6 flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-2">选择平台</label>
-              <select
-                className="w-full p-3 border rounded-full focus:ring-2 focus:ring-indigo-400 bg-slate-50"
-                value={platform}
-                onChange={e => setPlatform(e.target.value)}
-              >
-                {platforms.map(p => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-2">视频链接</label>
-              <input
-                className="w-full p-3 border rounded-full focus:ring-2 focus:ring-indigo-400 bg-slate-50"
-                type="text"
-                placeholder="请输入视频链接"
-                value={url}
-                onChange={e => setUrl(e.target.value)}
-              />
-            </div>
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-700 mb-2">YouTube 视频链接</label>
+            <input
+              className="w-full p-3 border rounded-full focus:ring-2 focus:ring-indigo-400 bg-slate-50"
+              type="text"
+              placeholder="请输入 YouTube 视频链接"
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+            />
           </div>
           <button
             className="w-full bg-gradient-to-r from-indigo-500 to-emerald-500 text-white py-3 rounded-full font-bold text-lg hover:from-indigo-600 hover:to-emerald-600 mb-6 shadow-lg transition disabled:opacity-60"
@@ -382,14 +426,14 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
               {/* 合并流 */}
               {mergedFormats.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-bold text-slate-700 mb-4">合并流</h3>
+                  <h3 className="text-lg font-bold text-slate-700 mb-4">合并流 (推荐)</h3>
                   <div className="grid md:grid-cols-2 gap-4">
                     {mergedFormats.map(format => {
                       const isDownloading = downloadingId === format.format_id;
                       const canDownloadFormat = canDownload(format);
                       const downloadTip = getDownloadTip(format);
                       return (
-                        <div key={format.format_id} className="p-4 border rounded-2xl bg-slate-50 shadow hover:shadow-lg transition flex flex-col gap-2">
+                        <div key={format.format_id} className="p-4 border rounded-2xl bg-emerald-50 shadow hover:shadow-lg transition flex flex-col gap-2">
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-base font-semibold text-emerald-700">{format.resolution} <span className="text-xs text-slate-500">{format.ext.toUpperCase()}</span></span>
                             <span className="text-xs text-gray-400">{format.filesize ? `${(format.filesize / 1024 / 1024).toFixed(1)}MB` : '未知大小'}</span>
@@ -424,16 +468,16 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
               {/* 视频流 */}
               {videoFormats.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-bold text-slate-700 mb-4">视频流</h3>
+                  <h3 className="text-lg font-bold text-slate-700 mb-4">视频流 ({videoFormats.length}个)</h3>
                   <div className="grid md:grid-cols-2 gap-4">
                     {videoFormats.map(format => {
                       const isDownloading = downloadingId === format.format_id;
                       const canDownloadFormat = canDownload(format);
                       const downloadTip = getDownloadTip(format);
                       return (
-                        <div key={format.format_id} className="p-4 border rounded-2xl bg-slate-50 shadow hover:shadow-lg transition flex flex-col gap-2">
+                        <div key={format.format_id} className="p-4 border rounded-2xl bg-blue-50 shadow hover:shadow-lg transition flex flex-col gap-2">
                           <div className="flex justify-between items-center mb-1">
-                            <span className="text-base font-semibold text-emerald-700">{format.resolution} <span className="text-xs text-slate-500">{format.ext.toUpperCase()}</span></span>
+                            <span className="text-base font-semibold text-blue-700">{format.resolution} <span className="text-xs text-slate-500">{format.ext.toUpperCase()}</span></span>
                             <span className="text-xs text-gray-400">{format.filesize ? `${(format.filesize / 1024 / 1024).toFixed(1)}MB` : '未知大小'}</span>
                           </div>
                           <div className="flex gap-2">
@@ -444,7 +488,7 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
                               预览
                             </button>
                             <button
-                              className={`px-4 py-1 rounded-full text-xs font-bold transition ${canDownloadFormat ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-gray-300 text-white cursor-not-allowed'}`}
+                              className={`px-4 py-1 rounded-full text-xs font-bold transition ${canDownloadFormat ? 'bg-blue-500 text-white hover:bg-blue-600' : 'bg-gray-300 text-white cursor-not-allowed'}`}
                               onClick={() => canDownloadFormat ? handleDownload(format) : handlePermissionClick(format)}
                               disabled={isDownloading || !canDownloadFormat}
                               title={downloadTip}
@@ -466,15 +510,16 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
               {/* 音频流 */}
               {audioFormats.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-bold text-slate-700 mb-4">音频流</h3>
+                  <h3 className="text-lg font-bold text-slate-700 mb-4">音频流 ({audioFormats.length}个)</h3>
                   <div className="grid md:grid-cols-2 gap-4">
                     {audioFormats.map(format => {
                       const isDownloading = downloadingId === format.format_id;
-                      const canDownloadFormat = user !== null; // 音频需要登录
+                      const canDownloadFormat = canDownload(format);
+                      const downloadTip = getDownloadTip(format);
                       return (
-                        <div key={format.format_id} className="p-4 border rounded-2xl bg-slate-50 shadow hover:shadow-lg transition flex flex-col gap-2">
+                        <div key={format.format_id} className="p-4 border rounded-2xl bg-purple-50 shadow hover:shadow-lg transition flex flex-col gap-2">
                           <div className="flex justify-between items-center mb-1">
-                            <span className="text-base font-semibold text-emerald-700">{format.format_note || format.ext.toUpperCase()}</span>
+                            <span className="text-base font-semibold text-purple-700">音频 <span className="text-xs text-slate-500">{format.ext.toUpperCase()}</span></span>
                             <span className="text-xs text-gray-400">{format.filesize ? `${(format.filesize / 1024 / 1024).toFixed(1)}MB` : '未知大小'}</span>
                           </div>
                           <div className="flex gap-2">
@@ -485,18 +530,93 @@ export default function DownloadSection({ onDownloadFile }: DownloadSectionProps
                               预览
                             </button>
                             <button
-                              className={`px-4 py-1 rounded-full text-xs font-bold transition ${canDownloadFormat ? 'bg-emerald-500 text-white hover:bg-emerald-600' : 'bg-gray-300 text-white cursor-not-allowed'}`}
-                              onClick={() => canDownloadFormat ? handleDownload(format) : () => setMessage('请登录后下载')}
+                              className={`px-4 py-1 rounded-full text-xs font-bold transition ${canDownloadFormat ? 'bg-purple-500 text-white hover:bg-purple-600' : 'bg-gray-300 text-white cursor-not-allowed'}`}
+                              onClick={() => canDownloadFormat ? handleDownload(format) : handlePermissionClick(format)}
                               disabled={isDownloading || !canDownloadFormat}
-                              title={canDownloadFormat ? '' : '请登录后下载'}
+                              title={downloadTip}
                             >
                               {isDownloading ? '下载中...' : '服务器下载'}
                             </button>
                           </div>
+                          {showPermissionTips[format.format_id] && downloadTip && (
+                            <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-yellow-700 text-xs">
+                              {downloadTip}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+          
+          {/* 合并下载功能 */}
+          {videoFormats.length > 0 && audioFormats.length > 0 && (
+            <div className="mt-8 p-6 bg-gradient-to-r from-purple-50 to-blue-50 rounded-2xl border-2 border-purple-200">
+              <h3 className="text-lg font-bold text-purple-700 mb-4">🎬 智能合并下载</h3>
+              <p className="text-sm text-gray-600 mb-4">选择最佳视频流和音频流，自动合并为高质量视频</p>
+              
+              <div className="grid md:grid-cols-2 gap-4 mb-4">
+                {/* 视频流选择 */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">选择视频流</label>
+                  <select
+                    className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400 bg-white"
+                    value={selectedVideoFormat?.format_id || ''}
+                    onChange={(e) => {
+                      const format = videoFormats.find(f => f.format_id === e.target.value);
+                      setSelectedVideoFormat(format || null);
+                    }}
+                  >
+                    <option value="">请选择视频流</option>
+                    {videoFormats.map(format => (
+                      <option key={format.format_id} value={format.format_id}>
+                        {format.resolution} ({format.filesize ? `${(format.filesize / 1024 / 1024).toFixed(1)}MB` : '未知大小'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                {/* 音频流选择 */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">选择音频流</label>
+                  <select
+                    className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-400 bg-white"
+                    value={selectedAudioFormat?.format_id || ''}
+                    onChange={(e) => {
+                      const format = audioFormats.find(f => f.format_id === e.target.value);
+                      setSelectedAudioFormat(format || null);
+                    }}
+                  >
+                    <option value="">请选择音频流</option>
+                    {audioFormats.map(format => (
+                      <option key={format.format_id} value={format.format_id}>
+                        音频 {format.ext.toUpperCase()} ({format.filesize ? `${(format.filesize / 1024 / 1024).toFixed(1)}MB` : '未知大小'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              
+              <button
+                className={`w-full py-3 rounded-lg font-bold text-white transition ${
+                  selectedVideoFormat && selectedAudioFormat && !merging
+                    ? 'bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600'
+                    : 'bg-gray-300 cursor-not-allowed'
+                }`}
+                onClick={handleMergeDownload}
+                disabled={!selectedVideoFormat || !selectedAudioFormat || merging}
+              >
+                {merging ? '合并下载中...' : '🚀 开始合并下载'}
+              </button>
+              
+              {selectedVideoFormat && selectedAudioFormat && (
+                <div className="mt-3 p-3 bg-blue-50 rounded-lg">
+                  <p className="text-sm text-blue-700">
+                    将合并: <strong>{selectedVideoFormat.resolution}</strong> + <strong>音频 {selectedAudioFormat.ext.toUpperCase()}</strong>
+                  </p>
                 </div>
               )}
             </div>

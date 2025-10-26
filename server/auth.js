@@ -6,6 +6,7 @@ const path = require('path');
 const JWT_SECRET = 'your-secret-key-change-in-production';
 const USERS_FILE = path.join(__dirname, 'users.json');
 const DOWNLOADS_FILE = path.join(__dirname, 'downloads.json');
+const GUEST_DOWNLOADS_FILE = path.join(__dirname, 'guest-downloads.json');
 
 // 初始化数据文件
 function initDataFiles() {
@@ -15,9 +16,15 @@ function initDataFiles() {
       nextId: 1
     }));
   }
-  
+
   if (!fs.existsSync(DOWNLOADS_FILE)) {
     fs.writeFileSync(DOWNLOADS_FILE, JSON.stringify({
+      downloads: []
+    }));
+  }
+
+  if (!fs.existsSync(GUEST_DOWNLOADS_FILE)) {
+    fs.writeFileSync(GUEST_DOWNLOADS_FILE, JSON.stringify({
       downloads: []
     }));
   }
@@ -51,6 +58,61 @@ function readDownloads() {
 // 保存下载记录
 function saveDownloads(data) {
   fs.writeFileSync(DOWNLOADS_FILE, JSON.stringify(data, null, 2));
+}
+
+// 读取游客下载记录
+function readGuestDownloads() {
+  try {
+    const data = fs.readFileSync(GUEST_DOWNLOADS_FILE, 'utf8');
+    return JSON.parse(data);
+  } catch (error) {
+    return { downloads: [] };
+  }
+}
+
+// 保存游客下载记录
+function saveGuestDownloads(data) {
+  fs.writeFileSync(GUEST_DOWNLOADS_FILE, JSON.stringify(data, null, 2));
+}
+
+// 检查游客下载权限（基于IP地址）
+function checkGuestDownloadPermission(ipAddress) {
+  const guestDownloads = readGuestDownloads();
+  const today = new Date().toDateString();
+
+  // 清理过期的游客下载记录（超过1天）
+  guestDownloads.downloads = guestDownloads.downloads.filter(d => {
+    const downloadDate = new Date(d.downloadedAt).toDateString();
+    return downloadDate === today;
+  });
+  saveGuestDownloads(guestDownloads);
+
+  // 统计今天这个IP的下载次数
+  const todayDownloads = guestDownloads.downloads.filter(d => {
+    const downloadDate = new Date(d.downloadedAt).toDateString();
+    return d.ipAddress === ipAddress && downloadDate === today;
+  });
+
+  if (todayDownloads.length >= 3) {
+    return { allowed: false, reason: '游客每日最多下载3次，请注册账号获取更多下载次数' };
+  }
+
+  return { allowed: true, reason: '允许下载' };
+}
+
+// 记录游客下载
+function recordGuestDownload(ipAddress, filename, url) {
+  const guestDownloads = readGuestDownloads();
+  const downloadRecord = {
+    id: Date.now(),
+    ipAddress,
+    filename,
+    url,
+    downloadedAt: new Date().toISOString()
+  };
+  guestDownloads.downloads.push(downloadRecord);
+  saveGuestDownloads(guestDownloads);
+  return downloadRecord;
 }
 
 // 用户注册
@@ -221,11 +283,28 @@ function checkFormatPermission(user, format) {
     console.error('checkFormatPermission: format is undefined');
     return false;
   }
-  
+
   const res = parseRes(format.resolution || format.format_note || '');
-  if (!user) return res <= 720; // 游客
-  if (user.role === 'user') return res <= 1080;
-  if (user.role === 'vip' || user.role === 'admin') return true;
+  console.log('checkFormatPermission 调试:', {
+    user: user,
+    formatResolution: format.resolution,
+    formatNote: format.format_note,
+    parsedRes: res
+  });
+
+  if (!user) {
+    console.log('游客权限检查: res =', res, ', 允许:', res <= 480);
+    return res <= 480; // 游客（MVP要求）
+  }
+  if (user.role === 'user') {
+    console.log('普通用户权限检查: res =', res, ', 允许:', res <= 1080);
+    return res <= 1080;
+  }
+  if (user.role === 'vip' || user.role === 'admin') {
+    console.log('VIP/管理员权限检查: 允许所有');
+    return true;
+  }
+  console.log('未知用户类型，拒绝');
   return false;
 }
 
@@ -242,5 +321,7 @@ module.exports = {
   recordDownload,
   getUserDownloads,
   getAllDownloads,
-  checkFormatPermission
+  checkFormatPermission,
+  checkGuestDownloadPermission,
+  recordGuestDownload
 }; 

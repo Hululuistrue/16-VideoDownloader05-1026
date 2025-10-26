@@ -1,20 +1,66 @@
 # Node.js
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # Build output
 dist/
 build/
+.next/
+out/
 
 # Environment variables
 .env
+.env.local
+.env.production
+.env.development
+server/.env
+
+# Data files (包含敏感信息)
+server/users.json
+server/downloads.json
+server/guest-downloads.json
+downloads/
 
 # System files
 .DS_Store
 Thumbs.db
+*.swp
+*.swo
+*~
 
 # Log files
 *.log
+logs/
+*.log.*
 
 # IDE/editor config
 .vscode/
-.idea/ 
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# PM2
+.pm2/
+ecosystem.config.js
+
+# Docker
+.dockerignore
+
+# Testing
+coverage/
+.nyc_output/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Electron
+dist_electron/

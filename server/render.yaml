@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: videodownloader-api
+    env: node
+    region: oregon
+    plan: free  # 或 starter ($7/月)
+    buildCommand: npm install && pip install yt-dlp
+    startCommand: node index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: https://your-frontend.vercel.app
+    healthCheckPath: /api/health
